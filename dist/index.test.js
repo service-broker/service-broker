@@ -371,6 +371,25 @@ describe("endpoint-healthcheck", ({ beforeEach, afterEach, test }) => {
             }
         });
     });
+    test("disconnect removes watches in both directions", async () => {
+        p1.send({ header: { type: "SbEndpointWaitRequest", endpointId: c1.id } });
+        // Forward on the same socket after registration to learn the provider's broker id.
+        p1.send({ header: { to: c1.id, id: 10 } });
+        const providerId = (await rxjs.firstValueFrom(c1.message$)).header.from;
+        c1.send({ header: { type: "SbEndpointWaitRequest", endpointId: providerId, id: 11 } });
+        c1.send({ header: { to: providerId, id: 12 } });
+        await rxjs.firstValueFrom(p1.message$);
+        const survivor = indexDebug.getEndpoint(c1.id);
+        assert(survivor.waiters.has(providerId));
+        assert(survivor.watchedEndpointIds.has(providerId));
+        const lost = rxjs.firstValueFrom(c1.message$);
+        p1.debug.connection.close();
+        expect(await lost, {
+            header: { type: "SbEndpointWaitResponse", endpointId: providerId, id: 11 }
+        });
+        assert(!survivor.waiters.has(providerId));
+        assert(!survivor.watchedEndpointIds.has(providerId));
+    });
     test("auth-token", async () => {
         assert(config.providerAuthToken);
         const endpoint = await makeClient();

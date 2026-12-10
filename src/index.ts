@@ -317,6 +317,12 @@ function handleConnect(endpoint: Endpoint): rxjs.Observable<unknown> {
       )
     ),
     rxjs.finalize(() => {
+      for (const targetId of endpoint.watchedEndpointIds) {
+        endpoints.get(targetId)?.waiters.delete(endpoint.id)
+      }
+      for (const waiterId of endpoint.waiters.keys()) {
+        endpoints.get(waiterId)?.watchedEndpointIds.delete(endpoint.id)
+      }
       endpoints.delete(endpoint.id)
       providerRegistry.remove(endpoint);
       subscriberRegistry.remove(endpoint)
@@ -497,8 +503,11 @@ function handleEndpointWaitRequest(msg: Message, waiterEndpoint: Endpoint) {
   //clients should now use the target endpointId as the sole transaction identifier
   //and rely on the response type for processing
   if (typeof msg.header.endpointId != 'string') throw 'BAD_REQUEST'
+  // Rate limiting can finish after this connection has already closed.
+  if (!endpoints.has(waiterEndpoint.id)) return
   const target = endpoints.get(msg.header.endpointId)
   if (target) {
+    waiterEndpoint.watchedEndpointIds.add(target.id)
     target.waiters.set(waiterEndpoint.id, {responseId: msg.header.id})
   } else {
     waiterEndpoint.send({
@@ -513,6 +522,7 @@ function handleEndpointWaitRequest(msg: Message, waiterEndpoint: Endpoint) {
 }
 
 export const debug = {
+  getEndpoint(id: string) { return endpoints.get(id) },
   shutdown() {
     shutdown$.next()
   }

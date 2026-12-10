@@ -13,6 +13,7 @@ export interface Endpoint {
   id: string
   clientIp: string
   isProvider$: rxjs.BehaviorSubject<boolean>
+  watchedEndpointIds: Set<string>
   waiters: Map<string, { responseId: unknown }>
   message$: rxjs.Observable<Message>
   keepAlive$: rxjs.Observable<number>
@@ -37,6 +38,7 @@ export function makeEndpoint(ws: Connection, config: {
     id,
     clientIp,
     isProvider$,
+    watchedEndpointIds: new Set(),
     waiters: new Map(),
     message$: ws.message$.pipe(
       rxjs.concatMap(event => {

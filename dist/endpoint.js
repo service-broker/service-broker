@@ -10,6 +10,7 @@ export function makeEndpoint(ws, config) {
         id,
         clientIp,
         isProvider$,
+        watchedEndpointIds: new Set(),
         waiters: new Map(),
         message$: ws.message$.pipe(rxjs.concatMap(event => {
             try {
