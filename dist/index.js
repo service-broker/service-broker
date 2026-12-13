@@ -315,6 +315,10 @@ function handleForward(msg, fromEndpoint) {
         pending(msg);
         return;
     }
+    // A reply carries the caller's ID. Bouncing it back could reject an
+    // unrelated request that the responder made with the same ID.
+    if (msg.header.type === "ServiceResponse")
+        return;
     throw "ENDPOINT_NOT_FOUND";
 }
 function handleServiceRequest(msg, endpoint) {
