@@ -63,6 +63,14 @@ describe("request-response", ({ beforeEach, afterEach, test }) => {
     p1.debug.connection.close()
   })
 
+  test("only requests get delivery errors for a missing endpoint", async () => {
+    const next = rxjs.firstValueFrom(p1.message$)
+    p1.send({ header: { to: "gone", type: "ServiceResponse", id: 31 } })
+    p1.send({ header: { to: "gone", type: "ServiceResponse", id: "31", error: "FAILED" } })
+    p1.send({ header: { to: "gone", type: "ServiceRequest", id: "32", service: { name: "s1" } } })
+    expect(await next, { header: { id: "32", error: "ENDPOINT_NOT_FOUND" } })
+  })
+
   test("http-request-text-payload", async () => {
     const promise = fetch(`http://localhost:${config.listeningPort}/s1?capabilities=c1,c2`, {
       method: 'post',
